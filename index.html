@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CI Nightly Report</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f2f5;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1a202c;
+      --text-muted: #718096;
+      --accent: #4f46e5;
+      --accent-light: #eef2ff;
+      --danger: #ef4444;
+      --danger-light: #fef2f2;
+      --green: #10b981;
+      --green-light: #ecfdf5;
+      --radius: 8px;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; }
+    header span { font-size: 1.4rem; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .card-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    input[type="text"], input[type="date"], input[type="number"] {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--surface);
+      transition: border-color 0.15s;
+      outline: none;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,70,229,0.1); }
+    input[type="date"] { width: 180px; }
+    input[type="number"] { width: 68px; text-align: center; }
+
+    /* Versions */
+    .versions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--accent-light);
+      color: var(--accent);
+      border: 1px solid #c7d2fe;
+      border-radius: 20px;
+      padding: 4px 10px 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .chip-remove {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #818cf8;
+      font-size: 1rem;
+      line-height: 1;
+      padding: 0 2px;
+      border-radius: 50%;
+      transition: background 0.1s, color 0.1s;
+    }
+    .chip-remove:hover { background: #c7d2fe; color: var(--accent); }
+
+    .add-version-wrap {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .add-version-wrap input { width: 130px; font-family: 'SF Mono', 'Fira Code', monospace; }
+
+    /* Sections */
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 18px;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s;
+    }
+    .section-header:hover { background: #fafbfc; }
+    .section-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-badge {
+      font-size: 0.7rem;
+      font-weight: 600;
+      background: var(--accent-light);
+      color: var(--accent);
+      border-radius: 10px;
+      padding: 2px 8px;
+    }
+    .section-badge.empty { background: #f1f5f9; color: var(--text-muted); }
+    .chevron {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      transition: transform 0.2s;
+    }
+    .chevron.open { transform: rotate(180deg); }
+
+    .section-body { padding: 0 18px 16px; display: none; }
+    .section-body.open { display: block; }
+
+    .version-block { margin-top: 14px; }
+    .version-tag {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .version-tag::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .issue-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+    .issue-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .issue-row textarea {
+      flex: 1;
+      resize: none;
+      overflow: hidden;
+      min-height: 34px;
+      line-height: 1.45;
+    }
+    .count-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .count-label { font-size: 0.75rem; color: var(--text-muted); font-weight: 600; }
+    .remove-issue {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #fca5a5;
+      font-size: 1.1rem;
+      padding: 4px 6px;
+      border-radius: 4px;
+      line-height: 1;
+      transition: background 0.1s, color 0.1s;
+      flex-shrink: 0;
+    }
+    .remove-issue:hover { background: var(--danger-light); color: var(--danger); }
+
+    .code-btn {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      line-height: 1;
+      flex-shrink: 0;
+      transition: background 0.1s, color 0.1s, border-color 0.1s;
+    }
+    .code-btn:hover { background: #1e1e2e; color: #a5f3fc; border-color: #334155; }
+
+    .add-issue-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: none;
+      border: 1px dashed #a5b4fc;
+      border-radius: 5px;
+      padding: 4px 10px;
+      cursor: pointer;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .add-issue-btn:hover { background: var(--accent-light); border-color: var(--accent); }
+
+    /* Bottom row */
+    .bottom-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: end;
+      margin-bottom: 14px;
+    }
+    .bottom-row .card { margin-bottom: 0; }
+    .nightly-input { width: 100%; }
+
+    /* Generate button */
+    .generate-btn {
+      width: 100%;
+      padding: 12px;
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      margin-bottom: 14px;
+      letter-spacing: 0.01em;
+    }
+    .generate-btn:hover { background: #4338ca; }
+    .generate-btn:active { transform: scale(0.99); }
+
+    /* Output */
+    #output-card { display: none; }
+    .output-pre {
+      font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      font-size: 0.82rem;
+      line-height: 1.65;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 6px;
+      padding: 16px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 500px;
+      overflow-y: auto;
+    }
+    .output-actions { display: flex; gap: 8px; margin-top: 12px; }
+    .btn {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-copy { background: var(--green); color: white; }
+    .btn-copy:hover { background: #059669; }
+    .btn-copy.copied { background: #6b7280; }
+    .btn-download { background: #8b5cf6; color: white; }
+    .btn-download:hover { background: #7c3aed; }
+
+    /* Helper btn (add version) */
+    .btn-sm {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      transition: background 0.12s;
+    }
+    .btn-sm:hover { background: var(--bg); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span>🧪</span>
+      <h1>CI Nightly Report</h1>
+    </header>
+
+    <!-- Date -->
+    <div class="card">
+      <div class="card-label">Date</div>
+      <input type="date" id="report-date">
+    </div>
+
+    <!-- Versions config -->
+    <div class="card">
+      <div class="card-label">Versions</div>
+      <div class="versions-row" id="versions-chips"></div>
+      <div class="add-version-wrap">
+        <input type="text" id="new-version-input" placeholder=":60:" maxlength="20">
+        <button class="btn-sm" onclick="addVersion()">+ Add version</button>
+      </div>
+    </div>
+
+    <!-- Sections -->
+    <div id="sections-container"></div>
+
+    <!-- Nightly + Generate -->
+    <div class="card">
+      <div class="card-label">Nightly / Last deploy</div>
+      <input type="text" class="nightly-input" id="nightly-input" placeholder="e.g. v2.1.0 or commit SHA">
+    </div>
+
+    <button class="generate-btn" onclick="generateReport()">Generate Report</button>
+
+    <!-- Output -->
+    <div class="card" id="output-card">
+      <div class="card-label">Report Output</div>
+      <pre class="output-pre" id="output-pre"></pre>
+      <div class="output-actions">
+        <button class="btn btn-copy" id="copy-btn" onclick="copyReport()">Copy</button>
+        <button class="btn btn-download" onclick="downloadReport()">Download .txt</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    const SECTIONS = ['OSS', 'Headless', 'Experience', 'Commerce'];
+
+    const state = {
+      versions: [':33:', ':46:', ':50:', ':60:'],
+      // issues[section][version] = [{text, count}]
+      issues: {},
+      collapsed: {}
+    };
+
+    SECTIONS.forEach(s => {
+      state.collapsed[s] = false;
+      state.issues[s] = {};
+    });
+
+    function ensureVersionSlots() {
+      SECTIONS.forEach(s => {
+        state.versions.forEach(v => {
+          if (!state.issues[s][v]) state.issues[s][v] = [];
+        });
+      });
+    }
+    ensureVersionSlots();
+
+    // ── Init date ──────────────────────────────────────────────────────────────
+    document.getElementById('report-date').value = new Date().toISOString().slice(0, 10);
+
+    // ── Version management ─────────────────────────────────────────────────────
+    function renderVersionChips() {
+      const wrap = document.getElementById('versions-chips');
+      wrap.innerHTML = state.versions.map((v, i) => `
+        <span class="chip">
+          ${escHtml(v)}
+          <button class="chip-remove" onclick="removeVersion(${i})" title="Remove">×</button>
+        </span>
+      `).join('');
+    }
+
+    function addVersion() {
+      const input = document.getElementById('new-version-input');
+      const val = input.value.trim();
+      if (!val) return;
+      if (state.versions.includes(val)) { input.value = ''; return; }
+      state.versions.push(val);
+      ensureVersionSlots();
+      input.value = '';
+      renderVersionChips();
+      renderSections();
+    }
+
+    function removeVersion(idx) {
+      state.versions.splice(idx, 1);
+      renderVersionChips();
+      renderSections();
+    }
+
+    document.getElementById('new-version-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') addVersion();
+    });
+
+    // ── Sections rendering ─────────────────────────────────────────────────────
+    function countIssues(section) {
+      return state.versions.reduce((sum, v) => sum + (state.issues[section][v]?.length || 0), 0);
+    }
+
+    function renderSections() {
+      const container = document.getElementById('sections-container');
+      container.innerHTML = SECTIONS.map(section => {
+        const total = countIssues(section);
+        const isOpen = !state.collapsed[section];
+        return `
+          <div class="section-card">
+            <div class="section-header" onclick="toggleSection('${section}')">
+              <span class="section-title">
+                📦 ${section}
+                <span class="section-badge ${total === 0 ? 'empty' : ''}">${total === 0 ? 'no issues' : `${total} issue${total > 1 ? 's' : ''}`}</span>
+              </span>
+              <span class="chevron ${isOpen ? 'open' : ''}">▼</span>
+            </div>
+            <div class="section-body ${isOpen ? 'open' : ''}" id="body-${section}">
+              ${state.versions.map(v => renderVersionBlock(section, v)).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderVersionBlock(section, version) {
+      const issues = state.issues[section][version] || [];
+      const sId = `${section}__${version}`;
+      return `
+        <div class="version-block">
+          <div class="version-tag">${escHtml(version)}</div>
+          <div class="issue-list" id="list-${sId}">
+            ${issues.map((issue, i) => renderIssueRow(section, version, i, issue)).join('')}
+          </div>
+          <button class="add-issue-btn" onclick="addIssue('${section}', '${version}')">+ Add issue</button>
+        </div>
+      `;
+    }
+
+    function renderIssueRow(section, version, idx, issue) {
+      const sId = `${section}__${version}`;
+      return `
+        <div class="issue-row" id="row-${sId}-${idx}">
+          <textarea
+            id="input-${sId}-${idx}"
+            placeholder="Issue description…"
+            oninput="updateIssue('${section}', '${version}', ${idx}, 'text', this.value); autoResize(this)"
+            rows="1"
+          >${escAttr(issue.text)}</textarea>
+          <button class="code-btn" onclick="insertCode('${sId}', ${idx})" title="Wrap selection in backticks">&#96;code&#96;</button>
+          <div class="count-wrap">
+            <span class="count-label">×</span>
+            <input
+              type="number"
+              min="1"
+              max="999"
+              placeholder="1"
+              value="${issue.count > 1 ? issue.count : ''}"
+              oninput="updateIssue('${section}', '${version}', ${idx}, 'count', this.value)"
+              title="Number of occurrences"
+            >
+          </div>
+          <button class="remove-issue" onclick="removeIssue('${section}', '${version}', ${idx})" title="Remove">×</button>
+        </div>
+      `;
+    }
+
+    // ── Issue management ───────────────────────────────────────────────────────
+    function addIssue(section, version) {
+      state.issues[section][version].push({ text: '', count: 1 });
+      refreshSection(section);
+    }
+
+    function removeIssue(section, version, idx) {
+      state.issues[section][version].splice(idx, 1);
+      refreshSection(section);
+    }
+
+    function updateIssue(section, version, idx, field, value) {
+      if (field === 'count') {
+        state.issues[section][version][idx].count = parseInt(value) || 1;
+      } else {
+        state.issues[section][version][idx].text = value;
+      }
+      // Update badge only (don't re-render inputs to preserve focus)
+      updateSectionBadge(section);
+    }
+
+    function refreshSection(section) {
+      // Re-render only the section body to preserve other sections' state
+      const body = document.getElementById(`body-${section}`);
+      if (body) {
+        body.innerHTML = state.versions.map(v => renderVersionBlock(section, v)).join('');
+      }
+      updateSectionBadge(section);
+    }
+
+    function updateSectionBadge(section) {
+      const total = countIssues(section);
+      const badge = document.querySelector(`#body-${section}`)
+        ?.closest('.section-card')
+        ?.querySelector('.section-badge');
+      if (badge) {
+        badge.textContent = total === 0 ? 'no issues' : `${total} issue${total > 1 ? 's' : ''}`;
+        badge.className = `section-badge ${total === 0 ? 'empty' : ''}`;
+      }
+    }
+
+    function toggleSection(section) {
+      state.collapsed[section] = !state.collapsed[section];
+      const body = document.getElementById(`body-${section}`);
+      const chevron = body?.closest('.section-card')?.querySelector('.chevron');
+      if (body) body.classList.toggle('open', !state.collapsed[section]);
+      if (chevron) chevron.classList.toggle('open', !state.collapsed[section]);
+    }
+
+    // ── Report generation ──────────────────────────────────────────────────────
+    function generateReport() {
+      const date = document.getElementById('report-date').value || new Date().toISOString().slice(0, 10);
+      const nightly = document.getElementById('nightly-input').value.trim();
+
+      const lines = [];
+      lines.push(`:test_tube: CI Nightly Report — ${date}`);
+
+      SECTIONS.forEach(section => {
+        const relevantVersions = state.versions.filter(v => {
+          const issues = state.issues[section][v] || [];
+          return issues.some(i => i.text.trim());
+        });
+        if (relevantVersions.length === 0) return;
+
+        lines.push('────────────────────');
+        lines.push(`:package: ${section}\n`);
+
+        relevantVersions.forEach(v => {
+          lines.push(v);
+          lines.push('');
+          (state.issues[section][v] || []).forEach(issue => {
+            if (!issue.text.trim()) return;
+            const count = issue.count > 1 ? ` (x${issue.count})` : '';
+            lines.push(`* ${issue.text.trim()}${count}`);
+          });
+          lines.push('');
+        });
+      });
+
+      lines.push('────────────────────');
+      lines.push(':crescent_moon: Nightly:\n');
+      lines.push(`Last deploy: ${nightly || '---'}`);
+
+      const output = lines.join('\n');
+
+      const pre = document.getElementById('output-pre');
+      pre.textContent = output;
+
+      const card = document.getElementById('output-card');
+      card.style.display = 'block';
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      const copyBtn = document.getElementById('copy-btn');
+      copyBtn.textContent = 'Copy';
+      copyBtn.className = 'btn btn-copy';
+    }
+
+    // ── Copy / Download ────────────────────────────────────────────────────────
+    function copyReport() {
+      const text = document.getElementById('output-pre').textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copy-btn');
+        btn.textContent = 'Copied!';
+        btn.className = 'btn btn-copy copied';
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.className = 'btn btn-copy';
+        }, 2000);
+      });
+    }
+
+    function downloadReport() {
+      const text = document.getElementById('output-pre').textContent;
+      const date = document.getElementById('report-date').value || new Date().toISOString().slice(0, 10);
+      const blob = new Blob([text], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ci-nightly-report-${date}.txt`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    // ── Code insertion ─────────────────────────────────────────────────────────
+    function insertCode(sId, idx) {
+      const input = document.getElementById(`input-${sId}-${idx}`);
+      if (!input) return;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const val = input.value;
+      let newVal, cursorStart, cursorEnd;
+
+      if (start !== end) {
+        // wrap selected text
+        newVal = val.slice(0, start) + '`' + val.slice(start, end) + '`' + val.slice(end);
+        cursorStart = cursorEnd = end + 2;
+      } else {
+        // insert placeholder and select "code"
+        newVal = val.slice(0, start) + '`code`' + val.slice(start);
+        cursorStart = start + 1;
+        cursorEnd = start + 5;
+      }
+
+      input.value = newVal;
+      input.focus();
+      input.setSelectionRange(cursorStart, cursorEnd);
+
+      // sync to state
+      const [section, version] = sId.split('__');
+      updateIssue(section, version, idx, 'text', newVal);
+    }
+
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+
+    // ── Utils ──────────────────────────────────────────────────────────────────
+    function escHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function escAttr(str) {
+      return str.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // ── Initial render ─────────────────────────────────────────────────────────
+    renderVersionChips();
+    renderSections();
+  </script>
+</body>
+</html>
